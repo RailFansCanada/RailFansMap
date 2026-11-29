@@ -21,8 +21,12 @@ export const MapIcon = ({ width, height, ...props }: MapIconProps) => {
   const { current: map } = useMap();
 
   const addToMap = () => {
-    if (!map.hasImage(props.id)) {
-      map.addImage(props.id, imageRef.current, {
+    if (
+      imageRef.current.complete &&
+      imageRef.current.naturalWidth > 0 &&
+      !map?.hasImage(props.id)
+    ) {
+      map?.addImage(props.id, imageRef.current, {
         pixelRatio: scale,
         stretchX: props.stretchX,
         stretchY: props.stretchY,
@@ -38,14 +42,16 @@ export const MapIcon = ({ width, height, ...props }: MapIconProps) => {
     };
     img.src = props.url;
 
-    map.on("styleimagemissing", (e) => {
+    const handleMissingImage = (e: { id: string }) => {
       if (e.id === props.id) {
         addToMap();
       }
-    });
+    };
+    map?.on("styleimagemissing", handleMissingImage);
 
     return () => {
-      if (map.hasImage(props.id)) {
+      map?.off("styleimagemissing", handleMissingImage);
+      if (map?.hasImage(props.id)) {
         map.removeImage(props.id);
       }
     };

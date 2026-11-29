@@ -38,7 +38,6 @@ const UNBUILT_LINE_IDS = new Set([
   "gatineau/A",
   "gatineau/B",
   "hamilton/lrt",
-  "northland/northlander",
   "translink/broadwayextension",
 ]);
 

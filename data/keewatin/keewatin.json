@@ -1,6 +1,6 @@
 {
 "type": "FeatureCollection",
-"metadata": { "id": "Keewatin", "type": "rail-line", "color": "#b00c00", "icon": "keewatin/keewatin.svg", "name": "Keewatin Railway", "description": "Passenger service between The Pas and Pukatawagan operated using VIA equipment.", "sources": [ "Government of Manitoba" ], "filterKey": "Keewatin" },
+"metadata": { "id": "keewatin", "type": "rail-line", "color": "#b00c00", "icon": "keewatin/keewatin.svg", "stationIcon": "keewatin/keewatin-station.svg", "name": "Keewatin Railway", "description": "Passenger service between The Pas and Pukatawagan operated using VIA equipment.", "sources": [ "Government of Manitoba" ], "filterKey": "Keewatin" },
 "bbox": [ -101.6805817,52.8293603,-100.6543472,55.7639468 ],                                                                   
 "features": [
 { "type": "Feature", "properties": { "type": "tracks" }, "geometry": { "type": "LineString", "coordinates": [ [ -101.2507536, 53.8292713 ], [ -101.2501892, 53.8289277 ] ] } },

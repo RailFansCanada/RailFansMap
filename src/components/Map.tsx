@@ -32,6 +32,8 @@ import { useGeolocation } from "../hooks/useGeolocation";
 import bboxPolygon from "@turf/bbox-polygon";
 import { postNewBounds } from "../contexts/MapBoundsContext";
 
+const stationIconImageId = (lineId: string) => `${lineId}:station`;
+
 const provideLabelStyle = (
   lines: { [key: string]: Metadata },
   state: LineFilterState
@@ -40,16 +42,26 @@ const provideLabelStyle = (
   // icon (e.g. two VIA Rail routes both using viarail/viarail.svg) produce
   // only a single icon in the label instead of duplicates.
   const enabledLines = Object.values(lines).filter(
-    (value) => value.icon != null && isLineEnabled(value.filterKey, state)
+    (value) =>
+      (value.stationIcon ?? value.icon) != null &&
+      isLineEnabled(value.filterKey, state)
   );
 
-  const iconGroups: { [icon: string]: string[] } = {};
+  const iconGroups: {
+    [icon: string]: { lineIds: string[]; imageId: string };
+  } = {};
   for (const line of enabledLines) {
-    const icon = line.icon!;
+    const icon = line.stationIcon ?? line.icon!;
     if (iconGroups[icon]) {
-      iconGroups[icon].push(line.id);
+      iconGroups[icon].lineIds.push(line.id);
     } else {
-      iconGroups[icon] = [line.id];
+      iconGroups[icon] = {
+        lineIds: [line.id],
+        imageId:
+          line.stationIcon == null
+            ? line.id
+            : stationIconImageId(line.id),
+      };
     }
   }
 
@@ -59,8 +71,8 @@ const provideLabelStyle = (
   const useTiles = import.meta.env.VITE_USE_TILES === "true";
   const iconEntries = Object.entries(iconGroups)
     .sort(([a], [b]) => a.localeCompare(b))
-    .flatMap(([_icon, ids]) => {
-      const firstId = ids.sort()[0]; // use the first alphabetical ID for the image
+    .flatMap(([_icon, group]) => {
+      const ids = group.lineIds.slice().sort();
       const condition =
         ids.length === 1
           ? ["in", useTiles ? `\"${ids[0]}\"` : ids[0], ["get", "lines"]]
@@ -72,7 +84,7 @@ const provideLabelStyle = (
                 ["get", "lines"],
               ]),
             ];
-      return [["case", condition, ["image", firstId], ""], {}];
+      return [["case", condition, ["image", group.imageId], ""], {}];
     });
 
   return ["format", ["get", "name"], {}, " ", {}, ...iconEntries];
@@ -359,6 +371,18 @@ export const OverviewMap = (props: OverviewMapProps) => {
               id={entry.id}
               key={entry.id}
               url={`icons/${entry.icon}`}
+            />
+          ))}
+        {Object.values(props.lines)
+          .filter((entry) => entry.stationIcon != null)
+          .map((entry) => (
+            <MapIcon
+              style={style}
+              width={16}
+              height={16}
+              id={stationIconImageId(entry.id)}
+              key={stationIconImageId(entry.id)}
+              url={`icons/${entry.stationIcon}`}
             />
           ))}
         <MapIcon

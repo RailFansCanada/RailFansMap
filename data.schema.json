@@ -332,6 +332,10 @@
           "type": "string",
           "format": "uri-reference"
         },
+        "stationIcon": {
+          "type": "string",
+          "format": "uri-reference"
+        },
         "offset": {
           "type": "number"
         },

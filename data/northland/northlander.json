@@ -3,7 +3,7 @@
   "metadata": {
     "type": "rail-line",
     "color": "#00214D",
-    "offset": -1,
+    "offset": 0,
     "id": "northland/northlander",
     "icon": "northland/northlander.svg",
     "name": "Northlander",
@@ -34202,8 +34202,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          -79.38048,
-          43.6449
+          -79.3804274,
+          43.6443539000001
         ]
       }
     },
