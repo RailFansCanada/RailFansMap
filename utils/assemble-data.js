@@ -59,8 +59,19 @@ const allCollections = config.regions.flatMap((region) => {
 // interchange complexes. Keep distinct platform points (>10m apart) so the map
 // can show the full station footprint joined by conditional connector pills,
 // and emit one overview label for lower zoom levels.
-const stationIdentity = (name) => {
+const stationIdentity = (name, alternatives = []) => {
   const normalized = name.trim().toLocaleLowerCase();
+  // Keep Ottawa's Lyon/Parlement station dots separate from Gatineau's
+  // proposed alignment alternatives, while still merging matching A/B labels.
+  if (
+    alternatives.length > 0 &&
+    (normalized === "lyon" || normalized === "parlement")
+  ) {
+    return {
+      key: `${normalized}:alternative:${[...alternatives].sort().join(",")}`,
+      name,
+    };
+  }
   // Handle known variations and synonyms for major stations that appear across multiple agencies/lines.
   if (normalized === "downsview") {
     return { key: "downsview park", name: "Downsview Park" };
@@ -117,7 +128,7 @@ const mergeNearbyStationLabels = (features) => {
       return;
     }
 
-    const identity = stationIdentity(properties.name);
+    const identity = stationIdentity(properties.name, properties.alternatives);
     const coordinates = feature.geometry.coordinates;
     const group = mergedGroups.find(
       (candidate) =>
@@ -195,25 +206,8 @@ const mergeNearbyStationLabels = (features) => {
       ])
     );
 
-    group.representatives.forEach((representative) => {
-      const properties = representative.properties;
-      properties.name = group.identity.name;
-      properties.lines = lines;
-      properties.agencies = agencies;
-      properties.parents = parents;
-      properties.searchTerms = searchTerms;
-      properties.isMergedPlatform = true;
-      if (group.features.some((feature) => feature.properties.major)) {
-        properties.major = true;
-      }
-      const platformFilters = platformFilterInfoByCoordinate.get(
-        representative.geometry.coordinates
-      );
-      properties.stationFilterKeys = platformFilters.filterKeys;
-      properties.stationAlwaysVisible = platformFilters.alwaysVisible;
-      delete properties.filterKey;
-    });
-
+    // Capture overview visibility before merged representatives lose their
+    // individual filterKey values below.
     const largeMajorCondition = filterConditionFor(
       group.features.filter(
         (feature) =>
@@ -234,6 +228,25 @@ const mergeNearbyStationLabels = (features) => {
       largeCondition.filterKeys.length > 0 ||
       regularMajorCondition.alwaysVisible ||
       regularMajorCondition.filterKeys.length > 0;
+
+    group.representatives.forEach((representative) => {
+      const properties = representative.properties;
+      properties.name = group.identity.name;
+      properties.lines = lines;
+      properties.agencies = agencies;
+      properties.parents = parents;
+      properties.searchTerms = searchTerms;
+      properties.isMergedPlatform = true;
+      if (group.features.some((feature) => feature.properties.major)) {
+        properties.major = true;
+      }
+      const platformFilters = platformFilterInfoByCoordinate.get(
+        representative.geometry.coordinates
+      );
+      properties.stationFilterKeys = platformFilters.filterKeys;
+      properties.stationAlwaysVisible = platformFilters.alwaysVisible;
+      delete properties.filterKey;
+    });
     if (hasOverviewVisibility) {
       const overviewUrl = group.features
         .map((feature) => feature.properties.url)
