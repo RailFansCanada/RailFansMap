@@ -12,6 +12,7 @@ export type Metadata = {
   offset?: number;
   id: string;
   icon?: string;
+  stationIcon?: string;
   source: string[];
   sources: string[];
   name: string;

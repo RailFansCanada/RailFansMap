@@ -49,10 +49,10 @@
     { "type": "Feature", "properties": { "type": "station-label", "name": "Taché-UQO", "lines": ["gatineau/A", "gatineau/B"] }, "geometry": { "type": "Point", "coordinates": [-75.73159019106767, 45.42158230905244] } },
     { "type": "Feature", "properties": { "type": "station-label", "name": "Terrasses de la Chaudière", "lines": ["gatineau/A", "gatineau/B"], "major": true }, "geometry": { "type": "Point", "coordinates": [-75.72052995956466, 45.42474305554682] } },
     { "type": "Feature", "properties": { "type": "station-label", "name": "Place du Portage", "lines": ["gatineau/A", "gatineau/B"] }, "geometry": { "type": "Point", "coordinates": [-75.71486125813615, 45.42470795257141] } },
-    { "type": "Feature", "properties": { "type": "station-label", "alternatives": ["2"], "name": "Lyon", "lines": ["gatineau/A", "gatineau/B", "ottawa/1", "ottawa/3"] }, "geometry": { "type": "Point", "coordinates": [-75.70588849911893, 45.420076935856066] } },
-    { "type": "Feature", "properties": { "type": "station-label", "alternatives": ["2"], "name": "Parlement", "lines": ["gatineau/A", "gatineau/B", "ottawa/1", "ottawa/3"] }, "geometry": { "type": "Point", "coordinates": [-75.69948219592285, 45.4228315549691] } },
+    { "type": "Feature", "properties": { "type": "station-label", "alternatives": ["2"], "name": "Lyon", "lines": ["gatineau/A", "gatineau/B"] }, "geometry": { "type": "Point", "coordinates": [-75.70588849911893, 45.420076935856066] } },
+    { "type": "Feature", "properties": { "type": "station-label", "alternatives": ["2"], "name": "Parlement", "lines": ["gatineau/A", "gatineau/B"] }, "geometry": { "type": "Point", "coordinates": [-75.69948219592285, 45.4228315549691] } },
     { "type": "Feature", "properties": { "type": "station-label", "alternatives": ["2"], "name": "Elgin", "lines": ["gatineau/A", "gatineau/B"] }, "geometry": { "type": "Point", "coordinates": [-75.69612484833225, 45.423719768413854] } },
-    { "type": "Feature", "properties": { "type": "station-label", "alternatives": ["1"], "name": "Parlement", "lines": ["gatineau/A", "gatineau/B", "ottawa/1", "ottawa/3"] }, "geometry": { "type": "Point", "coordinates": [-75.69935983880109, 45.42202777360816] } },
-    { "type": "Feature", "properties": { "type": "station-label", "alternatives": ["1"], "name": "Lyon", "lines": ["gatineau/A", "gatineau/B", "ottawa/1", "ottawa/3"] }, "geometry": { "type": "Point", "coordinates": [-75.70548187118564, 45.419400920084385] } }
+    { "type": "Feature", "properties": { "type": "station-label", "alternatives": ["1"], "name": "Parlement", "lines": ["gatineau/A", "gatineau/B"] }, "geometry": { "type": "Point", "coordinates": [-75.69935983880109, 45.42202777360816] } },
+    { "type": "Feature", "properties": { "type": "station-label", "alternatives": ["1"], "name": "Lyon", "lines": ["gatineau/A", "gatineau/B"] }, "geometry": { "type": "Point", "coordinates": [-75.70548187118564, 45.419400920084385] } }
   ]
 }

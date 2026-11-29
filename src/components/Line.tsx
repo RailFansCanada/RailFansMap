@@ -8,6 +8,8 @@ import { useAppState } from "../hooks/useAppState";
 type NewLineProps = {
   showLineLabels?: boolean;
   filterList: string[];
+  enabledFilterKeys: string[];
+  hiddenLineIds: string[];
 };
 
 const root = () => {
@@ -23,10 +25,65 @@ const root = () => {
 const LAYER_PROPS = (import.meta.env.VITE_USE_TILES === "true") ? { "source-layer": "rail-map" } : {};
 
 export const Lines = React.memo(
-  ({ showLineLabels, filterList }: NewLineProps) => {
+  ({
+    showLineLabels,
+    filterList,
+    enabledFilterKeys,
+    hiddenLineIds,
+  }: NewLineProps) => {
     const { labelStyle } = useContext(LabelProviderContext);
     const { appTheme } = useAppState();
     const isDarkTheme = useIsDarkTheme(appTheme);
+    const featureArrayValue = (id: string) =>
+      import.meta.env.VITE_USE_TILES === "true" ? `\"${id}\"` : id;
+    const matchesFilterCondition = (
+      alwaysVisibleProp: string,
+      filterKeysProp: string
+    ) => [
+      "any",
+      ["==", ["get", alwaysVisibleProp], true],
+      ...enabledFilterKeys.map((filterKey) => [
+        "in",
+        featureArrayValue(filterKey),
+        ["get", filterKeysProp],
+      ]),
+    ];
+    const endpointIsVisible = (endpoint: "start" | "end") =>
+      matchesFilterCondition(`${endpoint}AlwaysVisible`, `${endpoint}FilterKeys`);
+    const noSkippedPlatformVisible = [
+      "any",
+      ["!", ["has", "skipFilterKeys"]],
+      [
+        "all",
+        ...enabledFilterKeys.map((filterKey) => [
+          "!",
+          ["in", featureArrayValue(filterKey), ["get", "skipFilterKeys"]],
+        ]),
+      ],
+    ];
+    const stationVisibilityFilter = [
+      "any",
+      ["!", ["has", "stationFilterKeys"]],
+      matchesFilterCondition("stationAlwaysVisible", "stationFilterKeys"),
+    ];
+    const connectorVisibilityFilter = [
+      "any",
+      [
+        "all",
+        ["==", ["get", "filterByEndpoints"], true],
+        endpointIsVisible("start"),
+        endpointIsVisible("end"),
+        noSkippedPlatformVisible,
+      ],
+      [
+        "all",
+        ["!", ["has", "filterByEndpoints"]],
+        ...hiddenLineIds.map((id) => [
+          "!",
+          ["in", featureArrayValue(id), ["get", "lines"]],
+        ]),
+      ],
+    ];
 
     const [source, setSource] = useState<VectorSourceSpecification | GeoJSONSourceSpecification | null>(null);
 
@@ -289,10 +346,12 @@ export const Lines = React.memo(
           filter={[
             "all",
             ["==", ["get", "type"], "station-connector-label"],
+            connectorVisibilityFilter,
             ["!", ["in", ["get", "filterKey"], ["literal", filterList]]],
           ]}
           minzoom={15}
           layout={{
+            "line-join": "round",
             "line-cap": "round",
           }}
           paint={{
@@ -310,6 +369,7 @@ export const Lines = React.memo(
             "all",
             ["==", ["get", "type"], "station-label"],
             ["==", ["get", "class"], "streetcar-line"],
+            stationVisibilityFilter,
             ["!", ["in", ["get", "filterKey"], ["literal", filterList]]],
           ]}
           minzoom={11}
@@ -338,6 +398,7 @@ export const Lines = React.memo(
             "all",
             ["==", ["get", "type"], "station-label"],
             ["==", ["get", "class"], "rail-line"],
+            stationVisibilityFilter,
             ["!", ["in", ["get", "filterKey"], ["literal", filterList]]],
           ]}
           layout={{}}
@@ -364,10 +425,12 @@ export const Lines = React.memo(
           filter={[
             "all",
             ["==", ["get", "type"], "station-connector-label"],
+            connectorVisibilityFilter,
             ["!", ["in", ["get", "filterKey"], ["literal", filterList]]],
           ]}
           maxzoom={16}
           layout={{
+            "line-join": "round",
             "line-cap": "round",
           }}
           paint={{
@@ -391,10 +454,12 @@ export const Lines = React.memo(
           filter={[
             "all",
             ["==", ["get", "type"], "station-connector-label"],
+            connectorVisibilityFilter,
             ["!", ["in", ["get", "filterKey"], ["literal", filterList]]],
           ]}
           maxzoom={16}
           layout={{
+            "line-join": "round",
             "line-cap": "round",
           }}
           paint={{
@@ -445,18 +510,56 @@ export const Lines = React.memo(
             {...LAYER_PROPS}
             type="symbol"
             filter={[
-              "all",
-              ["==", ["get", "class"], "rail-line"],
-              ["==", ["get", "type"], "station-label"],
-              ["!", ["in", ["get", "filterKey"], ["literal", filterList]]],
-              [">=", ["zoom"], ["match", ["get", "scale"], "large", 7, 13]],
+              "any",
+              [
+                "all",
+                ["==", ["get", "class"], "rail-line"],
+                ["==", ["get", "type"], "station-label"],
+                ["!", ["has", "isMergedPlatform"]],
+                stationVisibilityFilter,
+                ["!", ["in", ["get", "filterKey"], ["literal", filterList]]],
+                [">=", ["zoom"], ["match", ["get", "scale"], "large", 7, 13]],
+              ],
+              [
+                "all",
+                ["==", ["get", "class"], "rail-line"],
+                ["==", ["get", "type"], "station-label"],
+                ["==", ["get", "isMergedPlatform"], true],
+                stationVisibilityFilter,
+                [">=", ["zoom"], 13],
+              ],
+              [
+                "all",
+                ["==", ["get", "type"], "station-overview-label"],
+                [">=", ["zoom"], 7],
+                ["<", ["zoom"], 13],
+                matchesFilterCondition("largeAlwaysVisible", "largeFilterKeys"),
+              ],
             ]}
             // minzoom={13}
             layout={
               {
                 "text-field": labelStyle,
-                "text-anchor": "left",
-                "text-offset": [1, 0],
+                "text-anchor": [
+                  "match",
+                  ["get", "labelAnchor"],
+                  "left",
+                  "left",
+                  "right",
+                  "right",
+                  "top",
+                  "top",
+                  "left",
+                ],
+                "text-offset": [
+                  "match",
+                  ["get", "labelAnchor"],
+                  "right",
+                  ["literal", [-1, 0]],
+                  "top",
+                  ["literal", [0, -1]],
+                  ["literal", [1, 0]],
+                ],
                 "text-font": ["Raleway Bold"],
                 "text-size": 16,
                 "icon-image": "label-background",
@@ -478,14 +581,33 @@ export const Lines = React.memo(
               "all",
               ["==", ["get", "class"], "streetcar-line"],
               ["==", ["get", "type"], "station-label"],
+              stationVisibilityFilter,
               ["!", ["in", ["get", "filterKey"], ["literal", filterList]]],
             ]}
             minzoom={15}
             layout={
               {
                 "text-field": labelStyle,
-                "text-anchor": "left",
-                "text-offset": [1, 0],
+                "text-anchor": [
+                  "match",
+                  ["get", "labelAnchor"],
+                  "left",
+                  "left",
+                  "right",
+                  "right",
+                  "top",
+                  "top",
+                  "left",
+                ],
+                "text-offset": [
+                  "match",
+                  ["get", "labelAnchor"],
+                  "right",
+                  ["literal", [-1, 0]],
+                  "top",
+                  ["literal", [0, -1]],
+                  ["literal", [1, 0]],
+                ],
                 "text-font": ["Raleway Bold"],
                 "text-size": 16,
                 "icon-image": "label-background",
@@ -504,20 +626,80 @@ export const Lines = React.memo(
             {...LAYER_PROPS}
             type="symbol"
             filter={[
-              "all",
-              ["==", ["get", "type"], "station-label"],
-              ["==", ["get", "major"], true],
-              ["!", ["in", ["get", "filterKey"], ["literal", filterList]]],
-              ["<", ["zoom"], ["match", ["get", "scale"], "large", 7, 13]],
-              [">=", ["zoom"], ["match", ["get", "scale"], "large", 4, 9]],
+              "any",
+              [
+                "all",
+                ["==", ["get", "type"], "station-label"],
+                ["!", ["has", "isMergedPlatform"]],
+                ["==", ["get", "major"], true],
+                stationVisibilityFilter,
+                ["!", ["in", ["get", "filterKey"], ["literal", filterList]]],
+                [
+                  "any",
+                  ["!", ["has", "labelAnchor"]],
+                  ["==", ["get", "labelAnchor"], "right"],
+                ],
+                ["<", ["zoom"], ["match", ["get", "scale"], "large", 7, 13]],
+                [">=", ["zoom"], ["match", ["get", "scale"], "large", 4, 9]],
+              ],
+              [
+                "all",
+                ["==", ["get", "type"], "station-overview-label"],
+                [
+                  "any",
+                  [
+                    "all",
+                    [">=", ["zoom"], 4],
+                    ["<", ["zoom"], 7],
+                    matchesFilterCondition(
+                      "largeMajorAlwaysVisible",
+                      "largeMajorFilterKeys"
+                    ),
+                  ],
+                  [
+                    "all",
+                    [">=", ["zoom"], 9],
+                    ["<", ["zoom"], 13],
+                    [
+                      "!",
+                      matchesFilterCondition(
+                        "largeAlwaysVisible",
+                        "largeFilterKeys"
+                      ),
+                    ],
+                    matchesFilterCondition(
+                      "regularMajorAlwaysVisible",
+                      "regularMajorFilterKeys"
+                    ),
+                  ],
+                ],
+              ],
             ]}
             // maxzoom={13}
             // minzoom={9}
             layout={
               {
                 "text-field": labelStyle,
-                "text-anchor": "left",
-                "text-offset": [1, 0],
+                "text-anchor": [
+                  "match",
+                  ["get", "labelAnchor"],
+                  "left",
+                  "left",
+                  "right",
+                  "right",
+                  "top",
+                  "top",
+                  "left",
+                ],
+                "text-offset": [
+                  "match",
+                  ["get", "labelAnchor"],
+                  "right",
+                  ["literal", [-1, 0]],
+                  "top",
+                  ["literal", [0, -1]],
+                  ["literal", [1, 0]],
+                ],
                 "text-font": ["Raleway Bold"],
                 "text-size": 16,
                 "icon-image": "label-background",

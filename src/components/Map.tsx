@@ -32,31 +32,63 @@ import { useGeolocation } from "../hooks/useGeolocation";
 import bboxPolygon from "@turf/bbox-polygon";
 import { postNewBounds } from "../contexts/MapBoundsContext";
 
+const stationIconImageId = (lineId: string) => `${lineId}:station`;
+
 const provideLabelStyle = (
   lines: { [key: string]: Metadata },
   state: LineFilterState
-) => [
-  "format",
-  ["get", "name"],
-  {},
-  " ",
-  {},
-  ...Object.values(lines)
-    .filter(
-      (value) => value.icon != null && isLineEnabled(value.filterKey, state)
-    )
-    .map((value) => value.id)
-    .sort()
-    .flatMap((id) => [
-      [
-        "case",
-        ["in", (import.meta.env.VITE_USE_TILES === "true") ? `\"${id}\"` : id, ["get", "lines"]],
-        ["image", id],
-        "",
-      ],
-      {},
-    ]),
-];
+) => {
+  // Group enabled lines by their icon file so that lines sharing the same
+  // icon (e.g. two VIA Rail routes both using viarail/viarail.svg) produce
+  // only a single icon in the label instead of duplicates.
+  const enabledLines = Object.values(lines).filter(
+    (value) =>
+      (value.stationIcon ?? value.icon) != null &&
+      isLineEnabled(value.filterKey, state)
+  );
+
+  const iconGroups: {
+    [icon: string]: { lineIds: string[]; imageId: string };
+  } = {};
+  for (const line of enabledLines) {
+    const icon = line.stationIcon ?? line.icon!;
+    if (iconGroups[icon]) {
+      iconGroups[icon].lineIds.push(line.id);
+    } else {
+      iconGroups[icon] = {
+        lineIds: [line.id],
+        imageId:
+          line.stationIcon == null
+            ? line.id
+            : stationIconImageId(line.id),
+      };
+    }
+  }
+
+  // For each unique icon, emit a single ["case", condition, ["image", firstId], ""]
+  // where `condition` is true when *any* of the grouped line IDs appear in
+  // the feature's "lines" property.
+  const useTiles = import.meta.env.VITE_USE_TILES === "true";
+  const iconEntries = Object.entries(iconGroups)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([_icon, group]) => {
+      const ids = group.lineIds.slice().sort();
+      const condition =
+        ids.length === 1
+          ? ["in", useTiles ? `\"${ids[0]}\"` : ids[0], ["get", "lines"]]
+          : [
+              "any",
+              ...ids.map((id) => [
+                "in",
+                useTiles ? `\"${id}\"` : id,
+                ["get", "lines"],
+              ]),
+            ];
+      return [["case", condition, ["image", group.imageId], ""], {}];
+    });
+
+  return ["format", ["get", "name"], {}, " ", {}, ...iconEntries];
+};
 
 // Provides a list of all state keys that are false, i.e. the features to hide
 const provideFilterList = (
@@ -216,7 +248,10 @@ export const OverviewMap = (props: OverviewMapProps) => {
     if (event.features == null) return;
 
     for (let feature of event.features) {
-      if (feature.properties.type === "station-label") {
+      if (
+        feature.properties.type === "station-label" ||
+        feature.properties.type === "station-overview-label"
+      ) {
         if (
           feature.properties.url != null &&
           feature.properties.url !== "null"
@@ -275,6 +310,7 @@ export const OverviewMap = (props: OverviewMapProps) => {
       setClickableLayers([
         "rail-station",
         "rail-labels",
+        "rail-labels-major",
         "yard-labels",
         "regions-labels",
       ]);
@@ -284,6 +320,22 @@ export const OverviewMap = (props: OverviewMapProps) => {
   }, [showLabels]);
 
   const { geolocation: userPosition } = useGeolocation();
+  const enabledFilterKeys = [
+    ...new Set(
+      Object.values(props.lines).flatMap((line) =>
+        line.filterKey != null && isLineEnabled(line.filterKey, lineFilterState)
+          ? [line.filterKey]
+          : []
+      )
+    ),
+  ];
+  const hiddenLineIds = Object.values(props.lines)
+    .filter(
+      (line) =>
+        line.filterKey != null &&
+        !isLineEnabled(line.filterKey, lineFilterState)
+    )
+    .map((line) => line.id);
 
   return (
     <Map
@@ -321,6 +373,18 @@ export const OverviewMap = (props: OverviewMapProps) => {
               url={`icons/${entry.icon}`}
             />
           ))}
+        {Object.values(props.lines)
+          .filter((entry) => entry.stationIcon != null)
+          .map((entry) => (
+            <MapIcon
+              style={style}
+              width={16}
+              height={16}
+              id={stationIconImageId(entry.id)}
+              key={stationIconImageId(entry.id)}
+              url={`icons/${entry.stationIcon}`}
+            />
+          ))}
         <MapIcon
           style={style}
           width={24}
@@ -328,8 +392,8 @@ export const OverviewMap = (props: OverviewMapProps) => {
           id="label-background"
           url={labelBackground}
           content={[0, 0, 24, 24]}
-          stretchX={[[1, 23]]}
-          stretchY={[[1, 23]]}
+          stretchX={[[11, 13]]}
+          stretchY={[[11, 13]]}
         />
         <Layer
           id="sky"
@@ -380,6 +444,8 @@ export const OverviewMap = (props: OverviewMapProps) => {
             lineFilterState,
             Object.values(props.lines)
           )}
+          enabledFilterKeys={enabledFilterKeys}
+          hiddenLineIds={hiddenLineIds}
         />
       </LabelProviderContext.Provider>
       <Source
